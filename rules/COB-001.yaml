@@ -1,0 +1,47 @@
+rule_id: COB-001
+version: "1.0.0"
+family: Quality measure (display) / Safety flag
+title: Concurrent use of opioids and benzodiazepines (COB)
+clinical_rationale: >
+  Concurrent opioid and benzodiazepine use raises the risk of respiratory depression and
+  overdose death (FDA boxed warning, 2016). PQA COB counts patients with 30+ cumulative days
+  of overlap.
+trigger_logic: |
+  qualifies: age >= 18 and >= 1 COB_OPIOID or COB_BZD fill (after min days supply rule)
+  exclude: EXCL-DX-001 group COB
+  overlap_days: days covered by >= 1 opioid and >= 1 benzodiazepine
+  denominator (entry rule): opioid_fill_count >= 2 and opioid_days_supply_sum >= 15
+  numerator: bzd_fill_count >= 2 and bzd_days_supply_sum >= 30
+  failed: overlap_days >= 30 and numerator
+  Domo reason: overlap_days in [reason_overlap_min, 29] (no entry-rule check)
+  tiers (when tiers.enabled):
+    active: entry rule met and overlap in [2, 29] and not failed
+    overlap_no_entry: overlap in [2, 29] without entry rule (open question 2)
+    monitored_two_drugs: both classes on file, overlap <= 1
+    monitored_one_drug: only one class on file
+data_dependencies:
+  - {source: DATA-FILLS-001, field: role COB_OPIOID, COB_BZD, required: true}
+severity_weight: Domo 3 points (overlap block shared with ACH). v1.1 tier points (proposed, open question 3)
+output_action: Reason "Concurrent Use of Opioids and Benzodiazepines"; insight cob_risk with tier
+exclusions: cancer, sickle cell disease, palliative care (spec adds hospice)
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["PQA COB value sets YOS2025", "FDA Drug Safety Communication 2016 (opioid + benzodiazepine boxed warning)", "Nov 13 decisions 2-4"]
+domo_lineage: ["flow 80 (CY)", "flow 90 (PY)"]
+parameters:
+  min_age: 18
+  fail_overlap_days: 30
+  reason_overlap_min: 2
+  denom_min_opioid_fills: 2
+  denom_min_opioid_days: 15
+  num_min_bzd_fills: 2
+  num_min_bzd_days: 30
+  overlap_through: year_end        # year_end | run_date (verify against Domo export)
+  tiers:
+    enabled: false
+    reason_tiers: [active, overlap_no_entry]   # tiers that add a consult reason (open question 2)
+    points: {active: 3, overlap_no_entry: 2, monitored_two_drugs: 2, monitored_one_drug: 1}
+    late_overlap_bonus: {min_days: 21, max_days: 29, points: 1}
+known_deviations:
+  - "Buprenorphine pain products missing; sublingual sufentanil included (Domo GPI table). PQA drug reference fixes both."
+  - "Entry rule not required before reason."
+  - "No minimum days supply (2-day rule agreed Nov 13)."

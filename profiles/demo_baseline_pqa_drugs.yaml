@@ -1,0 +1,8 @@
+profile_id: DEMO-BASELINE-PQA-DRUGS
+description: >
+  DEMO ONLY. Domo parity rules, but drug roles from the PQA value sets instead of the Domo GPI
+  table, so the synthetic demo can run before the ms_gpiStars export is loaded. Do not use for
+  parity testing or outreach.
+status: demo
+overrides:
+  DATA-FILLS-001: {drug_reference: pqa_ndc}

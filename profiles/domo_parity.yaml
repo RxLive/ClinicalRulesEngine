@@ -1,0 +1,7 @@
+profile_id: DOMO-PARITY-2026-11
+description: >
+  Reproduces the Domo STARS engine as reverse-engineered on Nov 27, 2026, including known
+  defects, so the new engine can be compared with Domo output patient by patient before any
+  fix is switched on. Every rule runs on its default (Domo) parameters.
+status: reference
+overrides: {}

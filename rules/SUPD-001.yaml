@@ -1,0 +1,28 @@
+rule_id: SUPD-001
+version: "1.0.0"
+family: Quality measure (Star D12)
+title: Statin use in persons with diabetes (SUPD)
+clinical_rationale: >
+  Patients 40 to 75 with diabetes (2+ diabetes fills) should receive a statin (ACC/AHA, ADA).
+  A patient with no statin fill in the year fails D12.
+trigger_logic: |
+  qualifies: age (anchor per POP-STARS-001) in [min_age, max_age] and >= 1 SUPD_DM fill
+  exclude: SUPD_EXCL_PT fill (clomiphene) or EXCL-DX-001 group SUPD
+  chase_flag: dm_fill_count >= 2 and statin_fill_count == 0
+  reason: chase_flag
+data_dependencies:
+  - {source: DATA-FILLS-001 output, field: role SUPD_DM, SUPD_STATIN, SUPD_EXCL_PT, required: true}
+  - {source: EXCL-DX-001 group SUPD, required: false}
+severity_weight: 5 points (statin block, shared with SPC missing-statin)
+output_action: Reason "Statin Use In Diabetes"; insight missing_statin
+exclusions: ESRD, cirrhosis, PCOS, myopathy/rhabdomyolysis, clomiphene; v1.1 adds pregnancy, lactation, prediabetes-only
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["CMS 2026 Technical Notes D12", "PQA SUPD value sets YOS2026", "Nov 13 prediabetes rule"]
+domo_lineage: ["flow 79 (CY)", "flow 89 (PY)"]
+parameters:
+  min_age: 40
+  max_age: 75
+  chase_min_dm_fills: 2
+known_deviations:
+  - "No 90-day start rule (first diabetes fill at least 90 days before year end)."
+  - "No hospice, pregnancy, lactation, prediabetes exclusions in Domo."

@@ -1,0 +1,38 @@
+rule_id: ADH-MAD-001
+version: "1.0.0"
+family: Quality measure (Star D08)
+title: Medication adherence, diabetes medications (MAD)
+measure_key: d08
+clinical_rationale: >
+  Patients below 80% PDC on non-insulin diabetes medications fail Star measure D08.
+  Outreach targets patients below 90% who can still reach 80% this year.
+trigger_logic: |
+  denominator: age >= 18 and >= 1 qualifying MAD fill in the measurement year
+  exclude: insulin fill (role MAD_EXCL_PT) or ESRD diagnosis
+  coverage: shift early refills within the same drug key; union across drugs
+  pdc = covered days / days from first fill to run date
+  adr = round(0.2 * days from first fill to Dec 31 - uncovered days)
+  failed (ytdFail): fill_count >= 2 and adr_raw < 0
+  reason: pdc < 0.90 and adr >= 0 (and fill_count >= reason_min_fills)
+  fast_channel: adr < fast_channel_adr_lt (when set)
+data_dependencies:
+  - {source: DATA-FILLS-001 output, field: role MAD, MAD_EXCL_PT, required: true}
+  - {source: EXCL-DX-001 group ADH, required: false (degrades to no exclusion)}
+severity_weight: 8 points (adherence block, counted once across D08/D09/D10/SPC adherence)
+output_action: Reason "Diabetic Adherence"; insight adherence_gap
+exclusions: insulin users, ESRD/dialysis
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["CMS 2026 Technical Notes D08 and Attachment L", "PQA ADH value sets YOS2026"]
+domo_lineage: ["flow 181 (CY)", "flow 86 (PY)", "flow 177 (reason, rank)"]
+parameters:
+  min_age: 18
+  pass_pdc: 0.80
+  outreach_pdc: 0.90
+  fail_min_fills: 2
+  reason_min_fills: 1
+  reason_adr: clamped             # clamped (Domo: Adr stored as max(ADR, 0), so failed patients pass 'Adr >= 0'; verified Nov 28) | raw          # Domo: no fill minimum on the reason (566 patients with < 2 fills get 8 points)
+  fast_channel_adr_lt: null    # agreed "under 10 to a faster channel"; channel owner open
+known_deviations:
+  - "Domo clamps ADR at 0, so failed patients (raw ADR < 0, 2+ fills) still get the adherence reason (Nov 10 output: 17,043 MAD / 8,463 MAH / 20,001 MAC across all statuses). Fixed in v1.1 (reason_adr: raw)."
+  - "Treatment period ends at run date, no 91-day minimum, no IP/SNF adjustment, no enrollment check."
+  - "Overlap shifted within one drug key only (CMS: by generic ingredient)."

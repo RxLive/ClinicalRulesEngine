@@ -1,0 +1,43 @@
+rule_id: ACH-001
+version: "1.0.0"
+family: Quality measure (display) / Safety flag
+title: Polypharmacy, concurrent anticholinergic medications in older adults (Poly-ACH)
+clinical_rationale: >
+  Two or more anticholinergics together in adults 65+ raise the risk of cognitive decline,
+  falls and delirium (AGS Beers Criteria 2023). PQA Poly-ACH counts 30+ days of overlap of
+  2+ distinct anticholinergics each filled at least twice.
+trigger_logic: |
+  qualifies: age >= 65 and >= 1 ACH fill
+  exclude: EXCL-DX-001 group ACH (Domo: seizure codes)
+  ingredient: drug reference ingredient (Domo GPI08, one group per combination product;
+              PQA counts each ingredient)
+  doxepin: when doxepin_max_excluded_daily_mg set, doxepin fills at or below it are ignored
+  overlap_days: days with >= 2 distinct ingredients covered
+  denominator: some ingredient with fill_count >= 2
+  numerator: >= 2 ingredients each with fill_count >= 2
+  failed: overlap_days >= 30 and numerator
+  Domo reason: overlap in [2, 29]; tiers as COB-001 when enabled
+data_dependencies:
+  - {source: DATA-FILLS-001, field: role ACH, ingredient, strength, required: true}
+severity_weight: Domo 3 points (overlap block shared with COB); v1.1 tier points
+output_action: "Reason \"Polypharmacy: Anticholinergics\"; insight polyach_overlap with tier"
+exclusions: "Domo seizure disorder (to be removed); spec adds hospice"
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["PQA Poly value sets YOS2025", "AGS Beers Criteria 2023", "Nov 13 'remove seizure exclusion', 'doxepin <= 6 mg'"]
+domo_lineage: ["flow 83 (CY)", "flow 91 (PY)"]
+parameters:
+  min_age: 65
+  fail_overlap_days: 30
+  reason_overlap_min: 2
+  doxepin_max_excluded_daily_mg: null
+  overlap_through: year_end
+  tiers:
+    enabled: false
+    reason_tiers: [active, overlap_no_entry]
+    points: {active: 3, overlap_no_entry: 2, monitored_two_drugs: 2, monitored_one_drug: 1}
+    late_overlap_bonus: {min_days: 21, max_days: 29, points: 1}
+known_deviations:
+  - "Seizure exclusion applied (PQA applies it to Poly-CNS only)."
+  - "Low-dose doxepin counted."
+  - "Combination products counted as one ingredient group."
+  - "Ingredient = GPI08, so the same drug in two GPI08 groups counts as two anticholinergics (real case Nov 28: promethazine solution 41400020 and promethazine-DM syrup 43995702 met the numerator alone). PQA ingredient grouping (v1.1 drug reference) fixes this."

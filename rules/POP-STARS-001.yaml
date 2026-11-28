@@ -1,0 +1,38 @@
+rule_id: POP-STARS-001
+version: "1.0.0"
+family: Quality measure (population)
+title: STARS base population, age and status
+clinical_rationale: >
+  Defines who the STARS measures are evaluated for. One row per patient, attributes taken
+  from the patient's most recent consult. Age gates every measure's denominator.
+trigger_logic: |
+  population = all patients in the base-population extract
+  if parameters.remove_stop_statuses: drop patients whose stop_status is in that list
+  age = whole years from dob to age_anchor (run_date, or Dec 31 of the measurement year per measure)
+  cohort_filter (call list only, not calculation): organization/affiliate pairs
+data_dependencies:
+  - {source: MRL prod (Azure) via base-population query, field: patient_id, dob, gender, patient_status, organization, affiliate, office, rx_id, ehr_account_number, required: true}
+  - {source: MRL consults, field: stop_status (deceased, do_not_call, opt_out, ltc, no_longer_eligible), required: false}
+  - {source: hospice feed (none today), field: hospice_flag, required: false}
+severity_weight: n/a (gate)
+output_action: Patients removed here never reach measure logic.
+exclusions: Hard-coded test/UAT/retired organizations and patient 89 (applied upstream in the base-population query).
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations:
+  - CMS 2026 Part C & D Star Ratings Technical Notes (age as of Dec 31 for SUPD)
+  - Nov 13, 2026 decisions 6 (status removals) and "Use age on Dec 31 for SUPD and SPC"
+domo_lineage: ["Updated Azure Base Population For STARS Query (099ac0b8, manual)"]
+parameters:
+  consult_selection: highest_consult_id   # Domo: highest consult ID wins, not latest date
+  age_anchor_default: run_date            # run_date | dec31
+  age_anchor_by_measure: {}               # e.g. {SUPD-001: dec31, SPC-001: dec31}
+  remove_stop_statuses: []                # Domo keeps all statuses
+  hospice_exclusion: false                # no hospice source exists yet (open question)
+  call_list_active_only: true             # outreach list holds active patients only (all statuses are still scored)
+  cohort_filter:                          # used only for the outreach list, as in the notes script
+    - {organization_contains: "united healthcare", affiliate_contains: "star"}
+    - {organization_contains: "collaborative health systems", affiliate_contains: "aetna medicare advantage"}
+known_deviations:
+  - "Age on run date for SUPD/SPC (spec: Dec 31). Fixed in profile v1.1."
+  - "Deceased / do-not-call / opt-out kept. Fixed in profile v1.1."
+  - "No hospice exclusion (no data source). Open."

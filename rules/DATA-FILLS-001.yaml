@@ -1,0 +1,47 @@
+rule_id: DATA-FILLS-001
+version: "1.0.0"
+family: Data preparation
+title: Pharmacy fill preparation (dedupe, window, drug mapping)
+clinical_rationale: >
+  Surescripts can report the same dispensing more than once (exact duplicates, and the same
+  fill under source types PY and P2). Duplicates inflate fill counts and coverage, so they
+  are removed before any measure is calculated.
+trigger_logic: |
+  1. keep fills with fill_date >= fills_start
+  2. exact dedupe on exact_dedupe_keys; keep highest fill_number, then latest updated_at
+  3. map each fill to drug roles via the drug reference (drug_reference: domo_gpi | pqa_ndc)
+  4. PY/P2 double reporting: rows match on patient, drug key, quantity, days_supply, pharmacy;
+     fills under py_p2_min_days_supply are never collapsed.
+       mode keep_p2_3d: a PY row within 3 days of a P2 row is dropped
+       mode keep_py_2d: a P2 row within 2 days of a PY row is dropped
+     py_p2_mode_by_measure says which mode each measure uses (Domo runs two versions)
+  5. measure-specific minimum days supply (min_days_supply_by_role) applied before overlap math
+data_dependencies:
+  - {source: Surescripts (sure_scripts_patient_medications), field: patient_id, fill_date, days_supply, quantity, ndc, written_date, source_type, pharmacy_id, fill_number, updated_at, lookback: Jan 1 prior year to run date, refresh: monthly pull + targeted pre-consult pulls, required: true}
+  - {source: Medispan (licensed), field: gpi14 per NDC, required: only for drug_reference=domo_gpi}
+severity_weight: n/a
+output_action: Clean, role-tagged fill table used by every measure.
+exclusions: Reversed claims are not removed today (see investigation log Q39).
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations:
+  - CMS Technical Notes Attachment L (PDC calculation)
+  - Investigation log D9, Q38, Q58 (database dedupe since Sep 2026)
+  - Nov 13 decision 4 (2-day rule); "Start fills at Jan 1, 2025"
+domo_lineage: ["flow 239 (exact dedupe)", "flow 179 (drug mapping, year split, PY/P2 dedupe)"]
+parameters:
+  fills_start: "2024-01-01"
+  exact_dedupe_keys: [patient_id, written_date, fill_date, source_type, ndc]
+  drug_reference: domo_gpi          # domo_gpi (ms_gpiStars export) | pqa_ndc (PQA value sets)
+  py_p2_min_days_supply: 10
+  py_p2_mode_by_measure:
+    ADH: keep_py_2d
+    SUPD: keep_p2_3d
+    SPC: keep_p2_3d
+    COB: keep_p2_3d
+    ACH: keep_p2_3d
+    PY: keep_py_2d                  # all prior-year processing
+  min_days_supply_by_role: {}       # e.g. {COB_OPIOID: 3, COB_BZD: 3} drops fills of 2 days or less
+known_deviations:
+  - "Verified on real fills Nov 28: keep_p2_3d collapses PY/P2 pairs 0 to 3 days apart and keeps pairs 4 days apart; fills under 10 days are never collapsed; a blank pharmacy ID prevents a match."
+  - "Two different PY/P2 rules (open question L1, unresolved)."
+  - "All Surescripts fills counted regardless of payer (CMS counts plan-paid Part D claims)."

@@ -1,0 +1,40 @@
+rule_id: SCORE-RANK-001
+version: "1.0.0"
+family: Risk tier / prioritization
+title: Reasons for consult and STARS rank score
+clinical_rationale: >
+  Orders the outreach list so patients who can still be saved on the most measures, and on
+  the highest-weighted measures, are called first. Transparent point system (project
+  instructions section 4 recommendation).
+trigger_logic: |
+  reasons: one per measure whose reason condition is true (failed measures add none)
+  adherence_block = adherence_points if any adherence reason (or SPC adherence reason with a statin on file)
+  statin_block    = statin_points if SUPD chase or SPC statin_needed
+  overlap_block   = overlap_points if COB or ACH reason       (tiers disabled)
+                  = max(tier points across COB, ACH)          (tiers enabled)
+  rank_score = adherence_block + statin_block + overlap_block + extra_reason_points * max(n_reasons - 1, 0)
+  sort: rank_score desc, then min ADR asc (rank adherence by gap days)
+data_dependencies: [{source: measure rule outputs, required: true}]
+severity_weight: defines the weights
+output_action: rank_score, reasons string for MRL, priority order
+exclusions: patients removed upstream
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["Investigation log D2 (flow 177 tiles)", "Nov 13 decision 1 (no tip points)"]
+domo_lineage: ["flow 177 expression tile addConsReasonsNotesAndRankScores.CY"]
+parameters:
+  adherence_points: 8
+  adherence_points_basis: domo_formula   # domo_formula: PDC < 0.90 and not failed (no ADR check, Domo tile D2) | reasons
+  statin_points: 5
+  overlap_points: 3
+  extra_reason_points: 3
+  tip_points: 0                    # notes-script tips (2 per category) are not reproduced; removed Nov 13
+  reason_labels:
+    d08: Diabetic Adherence
+    d09: Hypertension Adherence
+    d10: Statin Adherence
+    SPC: Statin Use in CVD
+    SUPD: Statin Use In Diabetes
+    COB: Concurrent Use of Opioids and Benzodiazepines
+    ACH: "Polypharmacy: Anticholinergics"
+known_deviations:
+  - "Domo awards adherence points when PDC < 90% and the measure is not failed, even when ADR < 0 and no reason is given (e.g. a single early fill). Kept for parity; 'reasons' basis ties points to reasons."

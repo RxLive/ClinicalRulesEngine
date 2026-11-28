@@ -1,0 +1,35 @@
+rule_id: ADH-MAH-001
+version: "1.0.0"
+family: Quality measure (Star D09)
+title: Medication adherence, hypertension (RAS antagonists) (MAH)
+measure_key: d09
+clinical_rationale: >
+  Patients below 80% PDC on RAS antagonists fail Star measure D09. CMS removes patients with
+  any sacubitril/valsartan fill from the denominator.
+trigger_logic: |
+  same calculation as ADH-MAD-001 on role MAH
+  sacval_rule:
+    ignore_fills  (Domo): sacubitril/valsartan fills are simply not counted; patient stays
+    cms_timeline  (agreed): any sac/val fill in the year excludes the patient, unless an
+                  ACE-I/ARB fill is dated after the latest sac/val fill (switched back)
+data_dependencies:
+  - {source: DATA-FILLS-001 output, field: role MAH, MAH_EXCL, required: true}
+severity_weight: 8 points (shared adherence block)
+output_action: Reason "Hypertension Adherence"; insight adherence_gap
+exclusions: ESRD/dialysis; sacubitril/valsartan per sacval_rule
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["CMS 2026 Technical Notes D09", "PQA ADH value sets YOS2026 (Sacubitril_Valsartan)", "Nov 13 'CMS sacubitril/valsartan rule for MAH'"]
+domo_lineage: ["flow 135 (CY)", "flow 87 (PY)"]
+parameters:
+  min_age: 18
+  pass_pdc: 0.80
+  outreach_pdc: 0.90
+  fail_min_fills: 2
+  reason_min_fills: 1
+  reason_adr: clamped             # clamped (Domo: Adr stored as max(ADR, 0), so failed patients pass 'Adr >= 0'; verified Nov 28) | raw
+  fast_channel_adr_lt: null
+  sacval_rule: ignore_fills
+known_deviations:
+  - "Domo clamps ADR at 0, so failed patients (raw ADR < 0, 2+ fills) still get the adherence reason (Nov 10 output: 17,043 MAD / 8,463 MAH / 20,001 MAC across all statuses). Fixed in v1.1 (reason_adr: raw)."
+  - "Sacubitril/valsartan patients kept (40 wrongly targeted per Nov 13). Fixed in v1.1."
+  - "Sparsentan counted as RAS antagonist in the Domo GPI table."
