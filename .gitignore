@@ -1,0 +1,12 @@
+# Licensed value-set content (PQA, NCQA) and anything with patient data
+valuesets/generated/
+synthetic/
+runs/
+drafts/
+*.parquet
+__pycache__/
+*.egg-info/
+.pytest_cache/
+extracts/
+.env
+.ruff_cache/
