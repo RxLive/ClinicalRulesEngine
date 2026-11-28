@@ -1,0 +1,19 @@
+rule_id: PYF-001
+version: "1.0.0"
+family: Quality measure (context)
+title: Prior-year failures
+clinical_rationale: Prior-year failure predicts repeat failure and is shown in the pharmacist note.
+trigger_logic: |
+  same preparation applied to prior-year fills, with run date = Dec 31 of the prior year
+  D08-D10: fill_count >= 2 and pdc < 0.80 (full year)
+  SUPD: chase flag; COB, ACH: as current-year failure; SPC: produced (Domo did not)
+data_dependencies: [{source: DATA-FILLS-001 prior-year fills, required: true}]
+severity_weight: none (context only)
+output_action: insight prior_year_failure
+exclusions: as each measure
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["Rule logic doc, Prior-year failures"]
+domo_lineage: ["flow 243 PYFailure (frozen May 8, 2026)"]
+parameters:
+  include_spc: false
+known_deviations: ["Domo output frozen since May 8, 2026; this engine recomputes every run."]

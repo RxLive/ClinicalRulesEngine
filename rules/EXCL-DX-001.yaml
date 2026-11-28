@@ -1,0 +1,39 @@
+rule_id: EXCL-DX-001
+version: "1.0.0"
+family: Quality measure (exclusions)
+title: Diagnosis exclusions by measure
+clinical_rationale: >
+  Each measure excludes patients for whom the measure is not clinically meaningful
+  (ESRD/dialysis for adherence, cancer/sickle cell/palliative care for COB, and so on).
+trigger_logic: |
+  A patient is excluded from a measure group when any diagnosis (any date, Health Gorilla
+  problem list) matches a code in that group's value sets. Matching is exact unless the value
+  set row says match=prefix. SPC parity bug: Domo excludes only when the count of matching
+  codes equals 1 (spc_exclusion_count_eq_1_bug).
+data_dependencies:
+  - {source: Health Gorilla conditions via "Azure Stars Diagnosis Exclusion Table (Full Pop)", field: patient_id, icd10 code, refresh: daily 12:06 UTC, dates: not carried, required: true}
+severity_weight: n/a
+output_action: Excluded patients are not evaluated for the measure.
+exclusions: n/a
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations:
+  - PQA value sets ADH YOS2026, SUPD YOS2026, COB YOS2025, Poly YOS2025
+  - HEDIS MY2026 public comment value set directory (SPC)
+  - Reverse-engineering doc 2026-11-27 section 5.4 (Domo code lists, verified)
+domo_lineage: ["flow 176 (5 outputs)", "Azure Stars Diagnosis Exclusion Table (402de45f)"]
+parameters:
+  valueset_source: domo           # domo (codes recovered from Domo) | pqa
+  groups_by_measure:
+    ADH: [ESRD]
+    SUPD: [ESRD, CIRRHOSIS, PCOS, RHABDOMYOLYSIS_MYOPATHY]
+    SPC: [ESRD, CIRRHOSIS, RHABDOMYOLYSIS_MYOPATHY]
+    COB: [DOMO_COB_CANCER_PREFIX, DOMO_SICKLE_CELL_PREFIX, PALLIATIVE_CARE]
+    ACH: [SEIZURE_DISORDER]
+  spc_exclusion_count_eq_1_bug: true
+  supd_prediabetes_rule: none     # none | exclude_unless_diabetes (agreed Nov 13)
+known_deviations:
+  - "COB matches any code starting 'C' (43 patients excluded via non-ICD entries such as CODER)."
+  - "Seizure exclusion applied to Poly-ACH (PQA: Poly-CNS only)."
+  - "SUPD missing pregnancy, lactation, prediabetes."
+  - "SPC keeps patients with 2+ exclusion codes."
+  - "Collaborative Health Systems diagnoses not loaded upstream (L3)."

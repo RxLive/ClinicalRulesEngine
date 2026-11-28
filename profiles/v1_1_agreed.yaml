@@ -1,0 +1,49 @@
+profile_id: STARS-V1.1-AGREED
+description: >
+  Domo parity plus every change agreed with Sarah Yandell and Erika Horstmann on Nov 13, 2026
+  (and the earlier email thread). Items still open are set to the proposed default and marked
+  OPEN; they must be confirmed before this profile is used for outreach.
+status: draft-pending-clinical-signoff
+overrides:
+  POP-STARS-001:
+    remove_stop_statuses: [deceased, do_not_call, opt_out]          # Nov 13 decision 6
+    age_anchor_by_measure: {SUPD-001: dec31, SPC-001: dec31}         # "Use age on Dec 31 for SUPD and SPC"
+  DATA-FILLS-001:
+    fills_start: "2025-01-01"                                        # "Start fills at Jan 1, 2025"
+    drug_reference: pqa_ndc                                          # adds buprenorphine pain products, drops sufentanil SL, adds bempedoic/PCSK9, counts ACH ingredients separately
+    min_days_supply_by_role: {COB_OPIOID: 3, COB_BZD: 3}            # Nov 13 decision 4 (2-day rule); OPEN Q8 assumes labels and overlap math
+  EXCL-DX-001:
+    valueset_source: pqa                                             # exact PQA codes (fixes COB 'C' prefix over-match)
+    groups_by_measure:
+      ADH: [ESRD]
+      SUPD: [ESRD, CIRRHOSIS, PCOS, RHABDOMYOLYSIS_MYOPATHY, PREGNANCY, LACTATION]   # pregnancy/lactation agreed
+      SPC: [ESRD, CIRRHOSIS, RHABDOMYOLYSIS_MYOPATHY]
+      COB: [CANCER, SICKLE_CELL_DISEASE, PALLIATIVE_CARE]
+      ACH: []                                                         # remove seizure exclusion from Poly-ACH (agreed)
+    spc_exclusion_count_eq_1_bug: false                              # "Fix the SPC 2+ exclusion code bug"
+    supd_prediabetes_rule: exclude_unless_diabetes                   # prediabetes alone excluded; with diabetes stays
+  ADH-MAD-001: {fast_channel_adr_lt: 10, reason_adr: raw}     # documented intent (rule logic doc: failed measures add no reason); Domo defect found Nov 28                              # "under 10 to a faster channel" (OPEN Q6: channel owner)
+  ADH-MAH-001: {fast_channel_adr_lt: 10, sacval_rule: cms_timeline, reason_adr: raw}   # "CMS sacubitril/valsartan rule for MAH"
+  ADH-MAC-001: {fast_channel_adr_lt: 10, reason_adr: raw}
+  SPC-001:
+    population: hedis_ascvd                                          # Nov 13 decision 5: HEDIS list, any date
+    adherence_reason: false                                          # "Drop the SPC adherence reason"
+    statin_min_daily_mg: {ATORVASTATIN: 10, ROSUVASTATIN: 5, SIMVASTATIN: 20, PRAVASTATIN: 40, LOVASTATIN: 40, FLUVASTATIN: 80, PITAVASTATIN: 2}   # pitavastatin 1 mg not moderate
+  SUPD-PROMPT-001: {enabled: true}                                   # Nov 13 decision 7 (OPEN Q10: delivery channel)
+  COB-001:
+    tiers: {enabled: true, reason_tiers: [active, overlap_no_entry], points: {active: 3, overlap_no_entry: 2, monitored_two_drugs: 2, monitored_one_drug: 1}, late_overlap_bonus: {min_days: 21, max_days: 29, points: 1}}   # decisions 2-3; OPEN Q2/Q3 point values
+  ACH-001:
+    doxepin_max_excluded_daily_mg: 6                                 # "Exclude doxepin at 6 mg a day or less"
+    tiers: {enabled: true, reason_tiers: [active, overlap_no_entry], points: {active: 3, overlap_no_entry: 2, monitored_two_drugs: 2, monitored_one_drug: 1}, late_overlap_bonus: {min_days: 21, max_days: 29, points: 1}}
+  PYF-001: {include_spc: true}
+open_items:
+  - "Q2 in-between group tier and Q3 point values (proposed values used)"
+  - "Q6 faster channel owner"
+  - "Q8 scope of the 2-day rule (applied to overlap math and labels)"
+  - "Q9 SPC sex rule and MI codes (MI codes not included)"
+  - "Q10 physician-prompt delivery"
+  - "L1 which PY/P2 dedupe rule is intended (Domo split kept)"
+  - "Hospice source (none)"
+  - "Adherence points basis: Domo awards 8 points when PDC < 90% and not failed even without a reason (ADR < 0); switch SCORE-RANK-001 adherence_points_basis to reasons?"
+  - "Tiered COB/Poly-ACH give a reason when overlap >= 30 but the numerator is not met (Domo gives none); confirm"
+  - "Poly-CNS rebuild (not in phase 1)"

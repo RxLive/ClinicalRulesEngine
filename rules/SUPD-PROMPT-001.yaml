@@ -1,0 +1,26 @@
+rule_id: SUPD-PROMPT-001
+version: "0.1.0"
+status: proposed
+family: Quality measure (Star D12 support)
+title: Non-statin lipid therapy, prompt physician to document statin exclusion
+clinical_rationale: >
+  Patients with diabetes on bempedoic acid or a PCSK9 inhibitor and no statin are likely
+  statin-intolerant. Documenting the exclusion diagnosis (myopathy/rhabdomyolysis value set)
+  removes them from the SUPD denominator. Run early in the year so physicians have time.
+trigger_logic: |
+  enabled and measurement-year LIPID_NONSTATIN fill
+  and no SUPD_STATIN fill in the measurement year
+  and no SUPD exclusion diagnosis on file
+  and (diabetes ICD-10 E08-E13 on file or >= 1 SUPD_DM fill)
+data_dependencies:
+  - {source: DATA-FILLS-001, field: role LIPID_NONSTATIN (PQA SUPD Bempedoic Acid, PCSK9 Inhibitor), required: true}
+  - {source: Health Gorilla conditions, field: E08-E13, required: false}
+severity_weight: Standalone flag, 0 rank points (open question 10 decides channel)
+output_action: insight physician_prompt_document_exclusion, suggested codes from PQA RHABDOMYOLYSIS_MYOPATHY
+exclusions: SUPD exclusions
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["Nov 13 decision 7", "PQA SUPD value sets YOS2026"]
+domo_lineage: []
+parameters:
+  enabled: false
+known_deviations: ["New rule; not in Domo. Requires PQA drug reference (bempedoic/PCSK9 absent from ms_gpiStars)."]

@@ -1,0 +1,24 @@
+rule_id: ADH-MAC-001
+version: "1.0.0"
+family: Quality measure (Star D10)
+title: Medication adherence, cholesterol (statins) (MAC)
+measure_key: d10
+clinical_rationale: Patients below 80% PDC on statins fail Star measure D10.
+trigger_logic: same calculation as ADH-MAD-001 on role MAC
+data_dependencies:
+  - {source: DATA-FILLS-001 output, field: role MAC, required: true}
+severity_weight: 8 points (shared adherence block)
+output_action: Reason "Statin Adherence"; insight adherence_gap
+exclusions: ESRD/dialysis
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["CMS 2026 Technical Notes D10", "PQA ADH value sets YOS2026 (Statins)"]
+domo_lineage: ["flow 134 (CY)", "flow 88 (PY)"]
+parameters:
+  min_age: 18
+  pass_pdc: 0.80
+  outreach_pdc: 0.90
+  fail_min_fills: 2
+  reason_min_fills: 1
+  reason_adr: clamped             # clamped (Domo: Adr stored as max(ADR, 0), so failed patients pass 'Adr >= 0'; verified Nov 28) | raw
+  fast_channel_adr_lt: null
+known_deviations: []

@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[replica,claude,dev]"
+      - name: Lint
+        run: ruff check .
+      - name: Tests (synthetic data only; replica tests run against SQLite)
+        run: pytest -q
+      - name: Rule library index is current
+        run: |
+          python tools/render_rule_index.py
+          git diff --exit-code docs/RULE_LIBRARY.md || (echo "Run python tools/render_rule_index.py and commit docs/RULE_LIBRARY.md" && exit 1)
+
+  guard-licensed-and-phi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No licensed value sets, extracts or run output committed
+        run: |
+          bad=$(git ls-files | grep -E '^(valuesets/generated/|runs/|synthetic/|extracts/|drafts/)|\.parquet$|(^|/)\.env$' || true)
+          if [ -n "$bad" ]; then echo "These paths must not be committed:"; echo "$bad"; exit 1; fi
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cre:ci .
+      - run: docker run --rm cre:ci --help

@@ -1,0 +1,25 @@
+rule_id: DATA-CONF-001
+version: "1.0.0"
+family: Data quality
+title: Surescripts data confidence per patient
+clinical_rationale: >
+  A failed or stale Surescripts pull makes a patient look non-adherent or gap-free when the
+  data is simply missing. The engine labels confidence instead of silently scoring.
+trigger_logic: |
+  NO_DATA:          no fills in the measurement year and pull status failed or unknown
+  LOW_CONFIDENCE:   last successful pull older than stale_after_days, or pull failed
+  HIGH_CONFIDENCE:  otherwise
+  when a patient is LOW or NO_DATA, adherence reasons carry confidence in the insight and
+  suppress_adherence_when_no_data removes them
+data_dependencies:
+  - {source: Surescripts pull log (sure_scripts_patient_file_patients) or errors export, field: patient_id, last_success_date, last_status, required: false}
+severity_weight: modifies adherence insights
+output_action: data_confidence on every patient row and insight
+exclusions: n/a
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["Domo Clinical Current State 2026-04-07, Target state 2 (Data Reliability Layer)"]
+domo_lineage: ["notes script --ss-errors-file handling (off-platform)"]
+parameters:
+  stale_after_days: 45
+  suppress_adherence_when_no_data: false
+known_deviations: []

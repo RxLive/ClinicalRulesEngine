@@ -1,0 +1,49 @@
+rule_id: SPC-001
+version: "1.0.0"
+family: Quality measure (Star C19 / HEDIS SPC)
+title: Statin therapy for patients with cardiovascular disease (SPC)
+clinical_rationale: >
+  Patients with clinical ASCVD should receive a moderate- or high-intensity statin
+  (ACC/AHA). Star C19 requires at least one such fill in the year; HEDIS also reports
+  adherence (PDC >= 80%).
+trigger_logic: |
+  population: diagnosis in spc_population (i25_prefix in Domo; hedis_ascvd = HEDIS ASCVD + IVD
+              ICD-10 lists, any date) and age in band by sex (men 21-75, women 40-75)
+  exclude: SPC_EXCL_PT fill (incl. prior year) or EXCL-DX-001 group SPC
+           (Domo bug: only when exactly 1 exclusion code matches)
+  qualifying statin fill: SPC_STATIN with daily dose = strength_mg * quantity / days_supply
+                          >= statin_min_daily_mg[ingredient]
+  statin_needed: no qualifying statin fill in the year
+  pdc, adr on qualifying statin fills (as ADH)
+  failed (ytdFailSpcAdh): fill_count >= 2 and adr < 0
+  reason: statin_needed or (adherence_reason and pdc < 0.90 and adr >= 0)
+data_dependencies:
+  - {source: DATA-FILLS-001, field: role SPC_STATIN with strength, quantity, days_supply, required: true}
+  - {source: Health Gorilla conditions (no dates), field: ASCVD codes, required: true}
+severity_weight: 5 (missing statin, statin block) or 8 (adherence block, only when a qualifying statin is on file)
+output_action: Reason "Statin Use in CVD"; insights missing_statin / adherence_gap
+exclusions: ESRD, cirrhosis, myopathy, clomiphene; spec also lists pregnancy, IVF, hospice, palliative care, frailty (not implemented)
+owner: {clinical: TBD pharmacist, technical: TBD, last_reviewed: "2026-11-27", next_review: "2027-01-15"}
+citations: ["CMS 2026 Technical Notes C19", "HEDIS MY2026 SPC value sets", "Nov 13 decision 5", "Comparison doc statin intensity table"]
+domo_lineage: ["flow 97 (CY)", "flow 99 (PY)"]
+parameters:
+  population: i25_prefix          # i25_prefix | hedis_ascvd
+  active_patients_only: true      # Domo SPC flow evaluates active patients only
+  include_mi_codes: false         # open question 9
+  male_age: [21, 75]
+  female_age: [40, 75]
+  adherence_reason: true          # agreed Nov 13: drop the SPC adherence reason
+  statin_min_daily_mg:
+    ATORVASTATIN: 10
+    ROSUVASTATIN: 5
+    SIMVASTATIN: 20
+    PRAVASTATIN: 40
+    LOVASTATIN: 40
+    FLUVASTATIN: 80
+    PITAVASTATIN: 1               # HEDIS: 2 mg (agreed fix)
+known_deviations:
+  - "Population is any I25 code (HEDIS: ASCVD/IVD lists plus events)."
+  - "Patients with 2+ exclusion codes kept (47 per Nov 13)."
+  - "Pitavastatin 1 mg accepted as moderate intensity."
+  - "Domo decides 'statin needed' per non-qualifying fill, not per patient: a patient with one low-intensity fill and later moderate/high-intensity fills gets both a statin-gap row and an adherence row. Nov 10: 36 of 129 'statin needed' patients had qualifying statins (15 at PDC >= 90%); 239 duplicate rows. The engine decides per patient in every profile, so parity runs will show these as expected mismatches."
+  - "SPC ADR is truncated toward zero and not clamped (adherence flows round and clamp). Verified Nov 28."
